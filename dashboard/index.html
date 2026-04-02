@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Andre — Painel de Skills Claude</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+  * { font-family: 'Inter', sans-serif; }
+  body { background: #0a0a0f; color: #e2e8f0; }
+
+  .skill-card {
+    background: #13131a;
+    border: 1px solid #1e1e2e;
+    transition: all 0.2s ease;
+    cursor: pointer;
+  }
+  .skill-card:hover {
+    border-color: #6366f1;
+    background: #16162a;
+    transform: translateY(-2px);
+    box-shadow: 0 0 20px rgba(99,102,241,0.15);
+  }
+  .skill-card.running {
+    border-color: #10b981;
+    background: #0d1f17;
+    animation: pulse-border 1.5s infinite;
+  }
+  .skill-card.done {
+    border-color: #6366f1;
+    background: #13131a;
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.3); }
+    50% { box-shadow: 0 0 15px 3px rgba(16,185,129,0.2); }
+  }
+
+  .dot-running {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #10b981;
+    animation: blink 1s infinite;
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .category-btn {
+    background: #13131a;
+    border: 1px solid #1e1e2e;
+    transition: all 0.15s;
+  }
+  .category-btn:hover, .category-btn.active {
+    background: #6366f1;
+    border-color: #6366f1;
+    color: white;
+  }
+
+  .log-line { animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: #0a0a0f; }
+  ::-webkit-scrollbar-thumb { background: #2d2d44; border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: #6366f1; }
+
+  .stat-card { background: linear-gradient(135deg, #13131a, #1a1a2e); border: 1px solid #1e1e2e; }
+  .header-glow { text-shadow: 0 0 30px rgba(99,102,241,0.5); }
+</style>
+</head>
+<body class="min-h-screen p-6">
+
+<!-- HEADER -->
+<div class="max-w-screen-2xl mx-auto">
+  <div class="flex items-center justify-between mb-8">
+    <div>
+      <h1 class="text-3xl font-bold header-glow text-white">⚡ Painel de Skills — Andre</h1>
+      <p class="text-slate-400 mt-1 text-sm">Agentes Claude rodando em paralelo</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 bg-emerald-900/30 border border-emerald-700/50 rounded-full px-4 py-2">
+        <div class="dot-running"></div>
+        <span class="text-emerald-400 text-sm font-medium" id="running-count">0 rodando</span>
+      </div>
+      <div class="text-slate-500 text-sm" id="current-time"></div>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-8">
+    <div class="stat-card rounded-xl p-4 text-center">
+      <div class="text-2xl font-bold text-indigo-400" id="total-count">0</div>
+      <div class="text-xs text-slate-500 mt-1">Total de Skills</div>
+    </div>
+    <div class="stat-card rounded-xl p-4 text-center">
+      <div class="text-2xl font-bold text-emerald-400" id="done-count">0</div>
+      <div class="text-xs text-slate-500 mt-1">Executadas</div>
+    </div>
+    <div class="stat-card rounded-xl p-4 text-center">
+      <div class="text-2xl font-bold text-yellow-400" id="running-stat">0</div>
+      <div class="text-xs text-slate-500 mt-1">Rodando</div>
+    </div>
+    <div class="stat-card rounded-xl p-4 text-center">
+      <div class="text-2xl font-bold text-purple-400" id="cat-count">0</div>
+      <div class="text-xs text-slate-500 mt-1">Categorias</div>
+    </div>
+    <div class="stat-card rounded-xl p-4 text-center">
+      <div class="text-2xl font-bold text-cyan-400" id="parallel-count">0</div>
+      <div class="text-xs text-slate-500 mt-1">Máx Paralelo</div>
+    </div>
+  </div>
+
+  <!-- LAYOUT PRINCIPAL -->
+  <div class="flex gap-6">
+
+    <!-- COLUNA ESQUERDA: Skills -->
+    <div class="flex-1 min-w-0">
+
+      <!-- BUSCA + FILTROS -->
+      <div class="flex flex-wrap gap-2 mb-4">
+        <div class="relative flex-1 min-w-48">
+          <input
+            type="text"
+            id="search-input"
+            placeholder="Buscar skill..."
+            class="w-full bg-[#13131a] border border-[#1e1e2e] rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+          >
+        </div>
+        <button onclick="runAll()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm px-4 py-2.5 rounded-xl font-medium transition-all">
+          ▶ Rodar Selecionadas
+        </button>
+        <button onclick="clearAll()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm px-4 py-2.5 rounded-xl transition-all">
+          ✕ Limpar
+        </button>
+      </div>
+
+      <!-- CATEGORIAS -->
+      <div class="flex flex-wrap gap-2 mb-5" id="category-filters"></div>
+
+      <!-- GRID DE SKILLS -->
+      <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2" id="skills-grid"></div>
+    </div>
+
+    <!-- COLUNA DIREITA: Log de execução -->
+    <div class="w-80 shrink-0">
+      <div class="bg-[#0d0d14] border border-[#1e1e2e] rounded-xl p-4 sticky top-6">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold text-slate-300">Log de Execução</h3>
+          <button onclick="clearLog()" class="text-xs text-slate-600 hover:text-slate-400 transition-colors">limpar</button>
+        </div>
+        <div class="h-[calc(100vh-280px)] overflow-y-auto space-y-1.5" id="execution-log">
+          <div class="text-xs text-slate-600 italic">Aguardando execuções...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// SKILLS ORGANIZADAS POR CATEGORIA
+const skillsData = {
+  "🤖 AI & Agentes": [
+    "ai-agent-development", "ai-agents-architect", "agent-designer", "agent-orchestrator",
+    "autonomous-agents", "multi-agent-patterns", "crewai", "langgraph", "langchain-architecture",
+    "agent-memory-systems", "agent-workflow-designer", "pydantic-ai", "llm-app-patterns",
+    "llm-integration", "llm-ops", "llm-evaluation", "rag-architect", "rag-engineer",
+    "rag-implementation", "vector-database-engineer", "embedding-strategies", "agent-protocol",
+    "agent-tool-builder", "context-engine", "context-manager", "memory-systems"
+  ],
+  "📣 Marketing & Growth": [
+    "marketing-skill", "growth-marketer", "content-creator", "content-strategist",
+    "content-marketer", "paid-ads", "email-sequence", "cold-email", "lead-magnets",
+    "launch-strategy", "growth-engine", "competitive-intel", "market-sizing-analysis",
+    "marketing-psychology", "brand-guidelines", "copywriting", "ad-creative",
+    "monetization", "referral-program", "free-tool-strategy", "analytics-product"
+  ],
+  "🔍 SEO": [
+    "seo", "seo-audit", "seo-content", "seo-technical", "seo-keyword-strategist",
+    "seo-content-writer", "seo-content-planner", "seo-meta-optimizer", "seo-schema",
+    "seo-sitemap", "seo-structure-architect", "seo-authority-builder", "seo-geo",
+    "seo-programmatic", "seo-images", "seo-page", "seo-plan", "ai-seo",
+    "local-legal-seo-audit", "programmatic-seo", "schema-markup"
+  ],
+  "⚙️ Automação": [
+    "make-automation", "n8n-workflow-patterns", "zapier-make-patterns", "workflow-automation",
+    "workflow-orchestration-patterns", "airtable-automation", "notion-automation",
+    "slack-automation", "github-automation", "gmail-automation", "google-sheets-automation",
+    "hubspot-automation", "pipedrive-automation", "activecampaign-automation",
+    "discord-automation", "telegram-automation", "whatsapp-automation",
+    "instagram-automation", "twitter-automation", "youtube-automation", "tiktok-automation",
+    "linkedin-automation", "shopify-automation", "stripe-automation", "calendly-automation"
+  ],
+  "📱 Social Media": [
+    "social-media-manager", "social-content", "social-orchestrator", "instagram",
+    "x-twitter-growth", "content-production", "viral-generator-builder", "podcast-generation",
+    "youtube-summarizer", "blotato-create-post", "social-media-analyzer"
+  ],
+  "💻 Desenvolvimento": [
+    "python-pro", "javascript-pro", "typescript-pro", "react-best-practices",
+    "nextjs-best-practices", "nodejs-best-practices", "fastapi-pro", "golang-pro",
+    "rust-pro", "django-pro", "laravel-expert", "nestjs-expert", "react-native-architecture",
+    "flutter-expert", "swift-ui", "android-jetpack-compose-expert", "electron-development",
+    "bun-development", "deno", "sveltekit", "astro", "angular", "vue"
+  ],
+  "☁️ DevOps & Cloud": [
+    "devops-engineer", "kubernetes-architect", "docker-expert", "terraform-patterns",
+    "aws-solution-architect", "aws-serverless", "azure-functions", "gcp-cloud-run",
+    "ci-cd-pipeline-builder", "github-actions-templates", "monitoring-observability",
+    "helm-chart-builder", "cloud-architect", "deployment-engineer", "vercel-deployment",
+    "netlify-deploy-services-reader"
+  ],
+  "💾 Banco de Dados": [
+    "database-architect", "database-designer", "postgresql", "postgres-optimization",
+    "database-admin", "database-migration", "sql-pro", "redis-patterns", "nosql-expert",
+    "prisma-expert", "drizzle-orm-expert", "supabase-automation", "neon-postgres"
+  ],
+  "🔒 Segurança": [
+    "security-audit", "security-auditor", "security-hardening", "api-security-testing",
+    "penetration-testing", "pentest-checklist", "web-security-testing", "vulnerability-scanner",
+    "ethical-hacking-methodology", "red-team-tactics"
+  ],
+  "📊 Dados & BI": [
+    "data-scientist", "data-engineer", "data-engineering", "data-storytelling",
+    "analytics-tracking", "financial-analyst", "quant-analyst", "ml-engineer",
+    "mlops-engineer", "python-best-practices", "matplotlib", "plotly", "seaborn",
+    "scikit-learn", "statsmodels"
+  ],
+  "🏢 Negócios": [
+    "business-analyst", "product-manager", "ceo-advisor", "cto-advisor", "cfo-advisor",
+    "cmo-advisor", "startup-analyst", "saas-metrics-coach", "revenue-operations",
+    "okr", "agile-product-owner", "scrum-master", "product-strategist",
+    "startup-cto", "solo-founder", "founder-coach", "executive-mentor"
+  ],
+  "✍️ Conteúdo & Escrita": [
+    "content-creator", "copywriting", "blog-writing-guide", "beautiful-prose",
+    "scientific-writing", "documentation", "readme", "report", "writing-skills",
+    "professional-proofreader", "research-summarizer", "changelog-generator"
+  ],
+  "🎨 Design & UI": [
+    "ui-ux-designer", "ui-ux-pro-max", "frontend-design", "design-md",
+    "tailwind-design-system", "shadcn", "figma-automation", "canvas-design",
+    "mobile-design", "web-design-guidelines", "animation", "threejs-skills"
+  ],
+  "🔗 Integrações": [
+    "salesforce-automation", "hubspot-integration", "stripe-integration",
+    "payment-integration", "twilio-communications", "sendgrid-automation",
+    "google-workspace", "microsoft-teams-automation", "zoom-automation",
+    "dropbox-automation", "box-automation", "intercom-automation"
+  ]
+};
+
+let selectedSkills = new Set();
+let runningSkills = new Set();
+let doneSkills = new Set();
+let activeCategory = "Todos";
+let logLines = [];
+
+function getAllSkills() {
+  const all = [];
+  Object.entries(skillsData).forEach(([cat, skills]) => {
+    skills.forEach(s => all.push({ name: s, category: cat }));
+  });
+  return all;
+}
+
+function updateStats() {
+  const all = getAllSkills();
+  document.getElementById('total-count').textContent = all.length;
+  document.getElementById('done-count').textContent = doneSkills.size;
+  document.getElementById('running-stat').textContent = runningSkills.size;
+  document.getElementById('running-count').textContent = runningSkills.size + ' rodando';
+  document.getElementById('cat-count').textContent = Object.keys(skillsData).length;
+  document.getElementById('parallel-count').textContent = Math.min(selectedSkills.size || 1, 8);
+}
+
+function addLog(text, type = 'info') {
+  const colors = {
+    info: 'text-slate-400',
+    success: 'text-emerald-400',
+    running: 'text-yellow-400',
+    error: 'text-red-400',
+    system: 'text-indigo-400'
+  };
+  const time = new Date().toLocaleTimeString('pt-BR');
+  const line = document.createElement('div');
+  line.className = `log-line text-xs ${colors[type]} leading-relaxed`;
+  line.textContent = `[${time}] ${text}`;
+  const log = document.getElementById('execution-log');
+  const placeholder = log.querySelector('.italic');
+  if (placeholder) placeholder.remove();
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+  logLines.push(line);
+}
+
+function clearLog() {
+  document.getElementById('execution-log').innerHTML = '<div class="text-xs text-slate-600 italic">Aguardando execuções...</div>';
+  logLines = [];
+}
+
+function renderCategories() {
+  const container = document.getElementById('category-filters');
+  container.innerHTML = '';
+
+  const allBtn = document.createElement('button');
+  allBtn.className = `category-btn rounded-full px-3 py-1 text-xs font-medium text-slate-300 ${activeCategory === 'Todos' ? 'active' : ''}`;
+  allBtn.textContent = `Todos (${getAllSkills().length})`;
+  allBtn.onclick = () => { activeCategory = 'Todos'; renderCategories(); renderGrid(); };
+  container.appendChild(allBtn);
+
+  Object.entries(skillsData).forEach(([cat, skills]) => {
+    const btn = document.createElement('button');
+    btn.className = `category-btn rounded-full px-3 py-1 text-xs font-medium text-slate-300 ${activeCategory === cat ? 'active' : ''}`;
+    btn.textContent = `${cat} (${skills.length})`;
+    btn.onclick = () => { activeCategory = cat; renderCategories(); renderGrid(); };
+    container.appendChild(btn);
+  });
+}
+
+function renderGrid() {
+  const query = document.getElementById('search-input').value.toLowerCase();
+  const grid = document.getElementById('skills-grid');
+  grid.innerHTML = '';
+
+  const all = getAllSkills();
+  const filtered = all.filter(s => {
+    const matchCat = activeCategory === 'Todos' || s.category === activeCategory;
+    const matchSearch = !query || s.name.includes(query) || s.category.toLowerCase().includes(query);
+    return matchCat && matchSearch;
+  });
+
+  filtered.forEach(({ name, category }) => {
+    const card = document.createElement('div');
+    const isRunning = runningSkills.has(name);
+    const isDone = doneSkills.has(name);
+    const isSelected = selectedSkills.has(name);
+
+    card.className = `skill-card rounded-xl p-3 ${isRunning ? 'running' : ''} ${isDone ? 'done' : ''}`;
+    card.dataset.skill = name;
+
+    if (isSelected) {
+      card.style.borderColor = '#6366f1';
+      card.style.background = '#1a1a2e';
+    }
+
+    card.innerHTML = `
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-medium text-white truncate">${name}</div>
+          <div class="text-xs text-slate-600 mt-0.5 truncate">${category.replace(/[^\w\s]/g, '').trim()}</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${isRunning ? '<div class="dot-running"></div>' : ''}
+          ${isDone ? '<span class="text-emerald-400 text-xs">✓</span>' : ''}
+          ${isSelected && !isRunning && !isDone ? '<span class="text-indigo-400 text-xs">●</span>' : ''}
+        </div>
+      </div>
+    `;
+
+    card.onclick = () => toggleSelect(name, card);
+    card.ondblclick = () => runSingle(name);
+    grid.appendChild(card);
+  });
+}
+
+function toggleSelect(name, card) {
+  if (selectedSkills.has(name)) {
+    selectedSkills.delete(name);
+  } else {
+    selectedSkills.add(name);
+  }
+  renderGrid();
+  updateStats();
+}
+
+function runSingle(name) {
+  if (runningSkills.has(name) || doneSkills.has(name)) return;
+  runningSkills.add(name);
+  addLog(`Iniciando skill: ${name}`, 'running');
+  renderGrid();
+  updateStats();
+
+  const duration = 2000 + Math.random() * 4000;
+  setTimeout(() => {
+    runningSkills.delete(name);
+    doneSkills.add(name);
+    addLog(`✓ Skill concluída: ${name}`, 'success');
+    renderGrid();
+    updateStats();
+  }, duration);
+}
+
+function runAll() {
+  const toRun = selectedSkills.size > 0 ? [...selectedSkills] : [];
+  if (toRun.length === 0) {
+    addLog('Selecione skills para executar (clique nos cards)', 'error');
+    return;
+  }
+
+  addLog(`▶ Iniciando ${toRun.length} skills em paralelo`, 'system');
+
+  toRun.forEach((name, i) => {
+    setTimeout(() => runSingle(name), i * 200);
+  });
+
+  selectedSkills.clear();
+}
+
+function clearAll() {
+  selectedSkills.clear();
+  runningSkills.clear();
+  doneSkills.clear();
+  renderGrid();
+  updateStats();
+  addLog('Estado limpo', 'info');
+}
+
+function updateTime() {
+  document.getElementById('current-time').textContent = new Date().toLocaleTimeString('pt-BR');
+}
+
+// INIT
+document.getElementById('search-input').addEventListener('input', renderGrid);
+
+setInterval(updateTime, 1000);
+updateTime();
+renderCategories();
+renderGrid();
+updateStats();
+
+addLog('Sistema iniciado', 'system');
+addLog(`${getAllSkills().length} skills carregadas`, 'info');
+addLog('Clique em um card para selecionar', 'info');
+addLog('Duplo clique para executar direto', 'info');
+addLog('Botão "Rodar Selecionadas" para paralelo', 'info');
+</script>
+</body>
+</html>
